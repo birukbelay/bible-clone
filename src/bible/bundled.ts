@@ -8,4 +8,5 @@ export const BUNDLED: Record<string, number> = {
   ASV: require('@/assets/db/ASV.db'),
   YLT: require('@/assets/db/YLT.db'),
   WBT: require('@/assets/db/WBT.db'),
+  AMP: require('@/assets/db/AMP.db'),
 };

@@ -39,7 +39,7 @@ createServer((req, res) => {
   if (path === '/coi-serviceworker.js') {
     // Service workers must not be cached so the browser can update them.
     res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-  } else if (/^\\/(_expo\\/static|assets|bibles)\\/ /.test(path) && !path.endsWith('index.json')) {
+  } else if (/^\/(_expo\/static|assets|bibles)\//.test(path) && !path.endsWith('index.json')) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   }
   createReadStream(file).pipe(res);
