@@ -2,12 +2,11 @@
  * The selected verses in every installed version, one under the other: ?ranges=<ari-ariEnd,...>.
  * Tapping a version opens the verses in the reader in that version.
  */
-import * as Clipboard from 'expo-clipboard';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { getBooks, getRange, useAsync } from '@/bible/queries';
-import { formatVerses } from '@/bible/reading';
+import { copyVerses } from '@/bible/reading';
 import { decodeRanges, formatRef } from '@/bible/reference';
 import { useCurrentVersion, useVersions, type BibleVersion } from '@/bible/versions';
 import { toast } from '@/components/dialogs';
@@ -74,7 +73,7 @@ function VersionVerses({ version, ranges, paramRanges }: { version: BibleVersion
   };
   const copy = () => {
     if (!verses?.length) return;
-    void Clipboard.setStringAsync(formatVerses(verses, reference, version.shortName)).then(() => toast(t('Copied')));
+    void copyVerses(verses, reference, version.shortName).then(() => toast(t('Copied')));
   };
 
   return (

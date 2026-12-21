@@ -4,7 +4,7 @@
  */
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatVerses } from '@/bible/reading';
 import {
@@ -36,7 +36,9 @@ import { LANGUAGES, useT, type T } from '@/i18n';
 import { settings, useSetting, type CopyOptions } from '@/settings';
 import { hasLocalChanges, syncNow, useSyncState } from '@/sync';
 
-const SAMPLE = 'For God so [greatly] loved@[G25@] the world, that he [even] gave his [One and] only begotten Son.';
+const SAMPLE = 'For God so [greatly] loved@[G25@] the world (His creation), that he [even] gave his only begotten Son.';
+
+const ASIDE_COLORS = ['', '#667085', '#208AEF', '#12B76A', '#F79009', '#D92D20', '#7A5AF8'] as const;
 
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -456,12 +458,38 @@ function Reading() {
   const [showStrongs, setShowStrongs] = useSetting(settings.showStrongs);
   const [asideSize, setAsideSize] = useSetting(settings.asideSize);
   const [asideOpacity, setAsideOpacity] = useSetting(settings.asideOpacity);
+  const [asideColor, setAsideColor] = useSetting(settings.asideColor);
+  const [parenSize, setParenSize] = useSetting(settings.parenSize);
+  const [parenOpacity, setParenOpacity] = useSetting(settings.parenOpacity);
+  const [parenColor, setParenColor] = useSetting(settings.parenColor);
   const round = (n: number) => Math.round(n * 100) / 100;
   const stepper = (value: string, onLess: (() => void) | null, onMore: (() => void) | null, less: string, more: string) => (
     <View style={styles.rowActions}>
       <IconButton icon={Icons.textSmaller} label={less} color={theme.tint} disabled={!onLess} onPress={() => onLess?.()} />
       <ThemedText style={styles.fontSize}>{value}</ThemedText>
       <IconButton icon={Icons.textLarger} label={more} color={theme.tint} disabled={!onMore} onPress={() => onMore?.()} />
+    </View>
+  );
+  const colorPicker = (selected: string, onSelect: (color: string) => void, labelPrefix: string) => (
+    <View style={styles.swatches}>
+      {ASIDE_COLORS.map((c) => {
+        const active = selected === c;
+        const swatchBg = c || theme.textSecondary;
+        return (
+          <Pressable
+            key={c || 'default'}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={c ? `${labelPrefix} ${c}` : `${labelPrefix} ${t('Default')}`}
+            onPress={() => onSelect(c)}
+            style={[
+              styles.swatch,
+              { backgroundColor: swatchBg, borderColor: active ? theme.tint : theme.border, borderWidth: active ? 2.5 : 1 },
+            ]}>
+            {!c ? <ThemedText style={styles.swatchDefault}>A</ThemedText> : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
   return (
@@ -503,7 +531,7 @@ function Reading() {
         right={stepper(
           `${asideSize}%`,
           asideSize > 50 ? () => setAsideSize(asideSize - 5) : null,
-          asideSize < 95 ? () => setAsideSize(asideSize + 5) : null,
+          asideSize < 100 ? () => setAsideSize(asideSize + 5) : null,
           t('Smaller bracket text'),
           t('Larger bracket text'),
         )}
@@ -517,6 +545,35 @@ function Reading() {
           t('More faded'),
           t('Less faded'),
         )}
+      />
+      <Row
+        title={t('Bracket text color')}
+        right={colorPicker(asideColor, setAsideColor, t('Bracket text color'))}
+      />
+      <Row
+        title={t('Parenthesis text size')}
+        subtitle={t('Text in (parentheses)')}
+        right={stepper(
+          `${parenSize}%`,
+          parenSize > 50 ? () => setParenSize(parenSize - 5) : null,
+          parenSize < 100 ? () => setParenSize(parenSize + 5) : null,
+          t('Smaller parenthesis text'),
+          t('Larger parenthesis text'),
+        )}
+      />
+      <Row
+        title={t('Parenthesis text opacity')}
+        right={stepper(
+          `${parenOpacity}%`,
+          parenOpacity > 30 ? () => setParenOpacity(parenOpacity - 5) : null,
+          parenOpacity < 100 ? () => setParenOpacity(parenOpacity + 5) : null,
+          t('More faded'),
+          t('Less faded'),
+        )}
+      />
+      <Row
+        title={t('Parenthesis text color')}
+        right={colorPicker(parenColor, setParenColor, t('Parenthesis text color'))}
       />
       <View style={styles.block}>
         <Segmented
@@ -677,4 +734,7 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', flexWrap: 'wrap' },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   fontSize: { minWidth: 28, textAlign: 'center' },
+  swatches: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' },
+  swatch: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  swatchDefault: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
 });

@@ -2,7 +2,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, Text, type AccessibilityRole, type StyleProp, type TextStyle } from 'react-native';
 
-import { parseVerse } from '@/bible/markup';
+import { parseVerse, type AsideKind } from '@/bible/markup';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { settings, useSetting } from '@/settings';
@@ -52,16 +52,24 @@ export function VerseText({
   const spans = parseVerse(text);
   const lineHeight = Math.round(fontSize * lineSpacing);
   const family = fontFamily && fontFamily !== 'sans' ? Fonts[fontFamily] : undefined;
-  // [bracketed] and {braced} text, brackets included: smaller than the verse and faded, sizes and
-  // opacity from the reading settings
+  // [bracketed] / {braced} and (parenthesized) text, delimiters included: independent size, opacity, and color
   const [asideSize] = useSetting(settings.asideSize);
   const [asideOpacity] = useSetting(settings.asideOpacity);
-  const asideFont = fontSize * Math.min(asideSize, 95) / 100;
-  const aside = { fontSize: asideFont, color: withAlpha(theme.text, asideOpacity) };
-  const asideRed = { fontSize: asideFont, color: withAlpha(theme.redLetter, asideOpacity) };
-  const textStyle = (s: { red: boolean; italic: boolean; aside: boolean }) => [
+  const [asideColor] = useSetting(settings.asideColor);
+  const [parenSize] = useSetting(settings.parenSize);
+  const [parenOpacity] = useSetting(settings.parenOpacity);
+  const [parenColor] = useSetting(settings.parenColor);
+  const asideStyle = (kind: AsideKind, red: boolean): TextStyle => {
+    const isParen = kind === 'paren';
+    const size = Math.min(isParen ? parenSize : asideSize, 100);
+    const opacity = isParen ? parenOpacity : asideOpacity;
+    const custom = isParen ? parenColor : asideColor;
+    const base = custom || (red && redLetters ? theme.redLetter : theme.text);
+    return { fontSize: (fontSize * size) / 100, color: withAlpha(base, opacity) };
+  };
+  const textStyle = (s: { red: boolean; italic: boolean; aside: AsideKind | null }) => [
     s.red && redLetters && { color: theme.redLetter },
-    s.aside && (s.red && redLetters ? asideRed : aside),
+    s.aside && asideStyle(s.aside, s.red),
     s.italic && styles.italic,
   ];
 

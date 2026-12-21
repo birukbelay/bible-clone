@@ -3,11 +3,14 @@
  * back / forward like a browser; chapters read and days with reading (progress, streaks); and
  * the text Copy / Share build from the selection.
  */
+import * as Clipboard from 'expo-clipboard';
+import { Platform } from 'react-native';
+
 import { settings, type CopyOptions } from '@/settings';
 
 import { BOOK_COUNT, chapterOf, makeAri, verseOf } from './ari';
 import { kjvChapters } from './canon';
-import { plainText } from './markup';
+import { parseVerse, plainText } from './markup';
 import type { Verse } from './queries';
 
 // ---- history ----------------------------------------------------------------------------------
@@ -116,6 +119,28 @@ export const chapterKey = (book: number, chapter: number) => makeAri(book, chapt
 
 // ---- copy / share text ------------------------------------------------------------------------
 
+/** Blends a "#rrggbb" color onto white at `percent` opacity so pasted HTML keeps solid hex colors. */
+function blendWithWhite(hex: string, percent: number) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return hex;
+  const a = Math.max(0, Math.min(100, percent)) / 100;
+  if (a >= 1) return hex;
+  const mix = (c: string) =>
+    Math.round(parseInt(c, 16) * a + 255 * (1 - a))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${mix(m[1])}${mix(m[2])}${mix(m[3])}`;
+}
+
+function formatReference(reference: string, versionName: string, options: CopyOptions) {
+  const name = options.version && versionName ? versionName : '';
+  return options.style === 'parens'
+    ? `(${reference}${name ? ` ${name}` : ''})`
+    : options.style === 'plain'
+      ? `${reference}${name ? ` ${name}` : ''}`
+      : `— ${reference}${name ? ` (${name})` : ''}`;
+}
+
 /** Verse text with the reference as set in Settings > Copy and share. */
 export function formatVerses(verses: Verse[], reference: string, versionName: string, options: CopyOptions = settings.copy.get()) {
   const many = verses.length > 1;
@@ -126,14 +151,83 @@ export function formatVerses(verses: Verse[], reference: string, versionName: st
   });
   const body = parts.join(options.lines ? '\n' : ' ');
   if (options.reference === 'none') return body;
-  const name = options.version && versionName ? versionName : '';
-  const ref =
-    options.style === 'parens'
-      ? `(${reference}${name ? ` ${name}` : ''})`
-      : options.style === 'plain'
-        ? `${reference}${name ? ` ${name}` : ''}`
-        : `— ${reference}${name ? ` (${name})` : ''}`;
+  const ref = formatReference(reference, versionName, options);
   return options.reference === 'before' ? `${ref}\n${body}` : `${body}\n${ref}`;
+}
+
+/** Rich HTML version of formatVerses preserving bracket/parenthesis size, color, italics, and red letters. */
+export function formatVersesHtml(verses: Verse[], reference: string, versionName: string, options: CopyOptions = settings.copy.get()) {
+  const many = verses.length > 1;
+  const redLetters = settings.redLetters.get();
+  const bracketSize = Math.min(settings.asideSize.get(), 100);
+  const bracketOpacity = settings.asideOpacity.get();
+  const bracketColor = settings.asideColor.get();
+  const parenSize = Math.min(settings.parenSize.get(), 100);
+  const parenOpacity = settings.parenOpacity.get();
+  const parenColor = settings.parenColor.get();
+  const baseTextColor = '#111111';
+  const baseRedColor = '#B42318';
+
+  const renderVerse = (v: Verse) => {
+    const spans = parseVerse(v.text);
+    const out: string[] = [];
+    for (const s of spans) {
+      if (s.kind === 'strong') continue;
+      if (s.kind === 'break') {
+        out.push(' ');
+        continue;
+      }
+      const css: string[] = [];
+      if (s.aside) {
+        const isParen = s.aside === 'paren';
+        const size = isParen ? parenSize : bracketSize;
+        const opacity = isParen ? parenOpacity : bracketOpacity;
+        const custom = isParen ? parenColor : bracketColor;
+        const color = blendWithWhite(custom || (s.red && redLetters ? baseRedColor : baseTextColor), opacity);
+        if (size < 100) css.push(`font-size:${size}%`);
+        css.push(`color:${color}`);
+      } else if (s.red && redLetters) {
+        css.push(`color:${baseRedColor}`);
+      }
+      if (s.italic) css.push('font-style:italic');
+      const escaped = escapeHtml(s.text);
+      out.push(css.length ? `<span style="${css.join(';')}">${escaped}</span>` : escaped);
+    }
+    const text = out.join('').trim();
+    const label = v.label || String(verseOf(v.ari));
+    return options.numbers && many ? `${escapeHtml(label)} ${text}` : text;
+  };
+
+  const body = verses.map(renderVerse).join(options.lines ? '<br>' : ' ');
+  if (options.reference === 'none') return body;
+  const ref = escapeHtml(formatReference(reference, versionName, options));
+  return options.reference === 'before' ? `${ref}<br>${body}` : `${body}<br>${ref}`;
+}
+
+/**
+ * Copies verses to the clipboard preserving bracket/parenthesis formatting (size & color) as HTML,
+ * with a plain-text fallback for plain-text targets.
+ */
+export async function copyVerses(verses: Verse[], reference: string, versionName: string, options: CopyOptions = settings.copy.get()) {
+  const plain = formatVerses(verses, reference, versionName, options);
+  const html = formatVersesHtml(verses, reference, versionName, options);
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/plain': new Blob([plain], { type: 'text/plain' }),
+          'text/html': new Blob([html], { type: 'text/html' }),
+        }),
+      ]);
+      return;
+    } catch {
+      // fall through to expo-clipboard plain text
+    }
+  }
+  await Clipboard.setStringAsync(
+    Platform.OS === 'web' ? plain : html,
+    Platform.OS === 'web' ? undefined : { inputFormat: Clipboard.StringFormat.HTML },
+  );
 }
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

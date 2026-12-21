@@ -111,10 +111,18 @@ export const settings = {
   margins: createSetting('reader.margins', 0),
   /** every verse starts on its own line instead of running as paragraphs */
   verseLines: createSetting('reader.verseLines', false),
-  /** size of [bracketed] and {braced} text (brackets included), percent of the verse text; always below 100 */
+  /** size of [bracketed] and {braced} text (brackets included), percent of the verse text */
   asideSize: createSetting('reader.asideSize', 80),
   /** opacity of [bracketed] and {braced} text, percent */
   asideOpacity: createSetting('reader.asideOpacity', 65),
+  /** custom hex color for [bracketed] and {braced} text; empty = faded verse text color */
+  asideColor: createSetting('reader.asideColor', ''),
+  /** size of (parenthesized) text (parentheses included), percent of the verse text */
+  parenSize: createSetting('reader.parenSize', 80),
+  /** opacity of (parenthesized) text, percent */
+  parenOpacity: createSetting('reader.parenOpacity', 65),
+  /** custom hex color for (parenthesized) text; empty = faded verse text color */
+  parenColor: createSetting('reader.parenColor', ''),
   /** font of the Bible text */
   fontFamily: createSetting<'sans' | 'serif' | 'mono'>('reader.fontFamily', 'sans'),
   copy: createSetting<CopyOptions>('reader.copy', {

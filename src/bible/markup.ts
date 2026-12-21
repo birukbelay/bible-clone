@@ -5,13 +5,16 @@
  *   @^        paragraph            @[G25@]   Strong's number for the preceding word(s)
  *   @/, @<…@> ignored
  *
- * Text in [square brackets] or {braces}, brackets included, is marked `aside` (shown smaller and
- * fainter). A bracket left open runs to the end of the verse; a verse that closes a bracket it
- * didn't open (continued from the verse before) is an aside up to there.
+ * Text in [square brackets] or {braces} is marked `aside: 'bracket'`; text in (parentheses) is
+ * marked `aside: 'paren'` (delimiters included). An opener left unclosed runs to the end of the
+ * verse; a verse that closes one it didn't open (continued from the verse before) is marked up to
+ * that closing delimiter.
  */
 
+export type AsideKind = 'bracket' | 'paren';
+
 export type Span =
-  | { kind: 'text'; text: string; red: boolean; italic: boolean; aside: boolean }
+  | { kind: 'text'; text: string; red: boolean; italic: boolean; aside: AsideKind | null }
   | { kind: 'strong'; number: string }
   | { kind: 'break'; indent: number; paragraph: boolean };
 
@@ -23,10 +26,14 @@ export function parseVerse(text: string): Span[] {
   let italic = false;
   let last = 0;
   let leading = true;
-  // brackets nest; the first bracket being a closing one means the verse starts inside one
-  let depth = /^[^[\]{}]*[\]}]/.test(text.replace(TOKEN, '')) ? 1 : 0;
+  // brackets and parentheses nest; a closing delimiter before any opener means the verse continues one
+  const clean = text.replace(TOKEN, '');
+  const stack: AsideKind[] = [];
+  if (/^[^[\]{}]*[\]}]/.test(clean)) stack.push('bracket');
+  if (/^[^()]*\)/.test(clean)) stack.push('paren');
+  const current = (): AsideKind | null => stack[stack.length - 1] ?? null;
 
-  const add = (s: string, aside: boolean) => {
+  const add = (s: string, aside: AsideKind | null) => {
     if (!s) return;
     const prev = spans[spans.length - 1];
     if (prev?.kind === 'text' && prev.red === red && prev.italic === italic && prev.aside === aside) prev.text += s;
@@ -37,23 +44,37 @@ export function parseVerse(text: string): Span[] {
     if (leading && !s.trim()) return;
     leading = false;
     let start = 0;
+    const flush = (end: number, aside: AsideKind | null) => {
+      if (end > start) add(s.slice(start, end), aside);
+      start = end;
+    };
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
       if (c === '[' || c === '{') {
-        if (depth === 0) {
-          add(s.slice(start, i), false);
-          start = i;
-        }
-        depth++;
-      } else if ((c === ']' || c === '}') && depth > 0) {
-        depth--;
-        if (depth === 0) {
-          add(s.slice(start, i + 1), true);
+        flush(i, current());
+        stack.push('bracket');
+      } else if (c === '(') {
+        flush(i, current());
+        stack.push('paren');
+      } else if (c === ']' || c === '}') {
+        const idx = stack.lastIndexOf('bracket');
+        if (idx !== -1) {
+          flush(i, current());
+          add(c, 'bracket');
           start = i + 1;
+          stack.splice(idx, 1);
+        }
+      } else if (c === ')') {
+        const idx = stack.lastIndexOf('paren');
+        if (idx !== -1) {
+          flush(i, current());
+          add(c, 'paren');
+          start = i + 1;
+          stack.splice(idx, 1);
         }
       }
     }
-    add(s.slice(start), depth > 0);
+    flush(s.length, current());
   };
 
   for (const m of text.matchAll(TOKEN)) {

@@ -6,7 +6,6 @@
  * between chapters. Full screen hides the header, the tab bar and the status bar and keeps only
  * the previous / next chapter arrows.
  */
-import * as Clipboard from 'expo-clipboard';
 import { router, useIsFocused, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -32,7 +31,7 @@ import { canonStatus, isExtraVerse } from '@/bible/canon';
 import { plainText } from '@/bible/markup';
 import * as playback from '@/bible/playback';
 import { getBooks, getChapter, getRange, useAsync, type Extra, type Verse } from '@/bible/queries';
-import { canGoBack, canGoForward, formatVerses, historyStep, markChapterRead, printPage, recordVisit } from '@/bible/reading';
+import { canGoBack, canGoForward, copyVerses, formatVerses, historyStep, markChapterRead, printPage, recordVisit } from '@/bible/reading';
 import { adjacentChapter, encodeRanges, formatRef, selectionToRanges, type VerseRange } from '@/bible/reference';
 import { useCurrentVersion, useSplitVersion, useVersions, type BibleVersion } from '@/bible/versions';
 import { BookDrawer } from '@/components/book-drawer';
@@ -1189,7 +1188,7 @@ function SelectionBar({
         <Action
           icon={Icons.copy}
           label={t('Copy')}
-          onPress={() => run(async () => Clipboard.setStringAsync(await text()).then(() => toast(t('Copied'))))}
+          onPress={() => run(async () => copyVerses(await verses(), reference, versionName).then(() => toast(t('Copied'))))}
         />
         <Action icon={Icons.share} label={t('Share')} onPress={() => run(async () => share(await text()))} />
         {single ? (
