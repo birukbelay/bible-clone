@@ -61,7 +61,7 @@ export default function AppTabs() {
           <Pressable
             accessibilityLabel="Listen to music"
             onPress={() => {
-              const url = 'https://mezmur-lyrics-pink.vercel.app';
+              const url = 'https://lyrics.scripture.et/';
               if (Platform.OS === 'web' && typeof window !== 'undefined') {
                 window.open(url, '_blank', 'noopener,noreferrer');
               } else {

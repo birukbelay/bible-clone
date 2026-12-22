@@ -43,7 +43,7 @@ const SHORTCUTS: { label: string; icon: IconName; href?: Href; url?: string }[] 
   { label: 'Memory', icon: Icons.memory, href: '/memory' as Href },
   { label: 'Prayers', icon: Icons.prayer, href: '/prayers' as Href },
   { label: 'Audio', icon: Icons.headphones, href: '/audio' as Href },
-  { label: 'Music', icon: Icons.music, url: 'https://mezmur-lyrics-pink.vercel.app' },
+  { label: 'Music', icon: Icons.music, url: 'https://lyrics.scripture.et/' },
 ];
 
 export function BookDrawer({
