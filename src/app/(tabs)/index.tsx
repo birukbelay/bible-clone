@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BackHandler,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -145,6 +146,79 @@ export default function ReaderScreen() {
     fromHistory.current = true;
     settings.position.set(ari);
   };
+
+  // Web: lock drag-selection to one column in split view, and serialize inline color/size on Ctrl/Cmd+C.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onPointerDown = (e: PointerEvent) => {
+      const col = (e.target as HTMLElement | null)?.closest?.('[data-split-col]') as HTMLElement | null;
+      const side = col?.dataset.splitCol;
+      if (side === 'left' || side === 'right') {
+        document.documentElement.dataset.splitLock = side;
+      } else {
+        delete document.documentElement.dataset.splitLock;
+      }
+    };
+    const onCopy = (e: ClipboardEvent) => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !e.clipboardData) return;
+      const range = sel.getRangeAt(0);
+      const root = range.commonAncestorContainer;
+      const rootEl = root.nodeType === Node.ELEMENT_NODE ? (root as Element) : root.parentElement;
+      if (!rootEl) return;
+      if (!rootEl.closest?.('[data-verse-text]') && !rootEl.querySelector?.('[data-verse-text]')) return;
+
+      const lock = document.documentElement.dataset.splitLock;
+      const otherCol = lock === 'left' ? 'right' : lock === 'right' ? 'left' : null;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const htmlParts: string[] = [];
+      const plainParts: string[] = [];
+      let lastBlock: Element | null = null;
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const textNode = node as globalThis.Text;
+        if (!range.intersectsNode(textNode)) continue;
+        const parent = textNode.parentElement;
+        if (!parent) continue;
+        if (otherCol && parent.closest(`[data-split-col="${otherCol}"]`)) continue;
+        const start = textNode === range.startContainer ? range.startOffset : 0;
+        const end = textNode === range.endContainer ? range.endOffset : textNode.length;
+        const text = textNode.data.slice(start, end);
+        if (!text) continue;
+
+        const block = parent.closest('[data-verse-text]') ?? parent.closest('[data-split-col]') ?? parent;
+        if (lastBlock && block !== lastBlock) {
+          htmlParts.push('<br>');
+          plainParts.push('\n');
+        }
+        lastBlock = block;
+
+        const cs = window.getComputedStyle(parent);
+        const m = /rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/i.exec(cs.color);
+        const hex = m
+          ? `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`
+          : '';
+        const css: string[] = [];
+        if (hex) css.push(`color:${hex}`);
+        if (cs.fontSize) css.push(`font-size:${cs.fontSize}`);
+        if (cs.fontStyle && cs.fontStyle !== 'normal') css.push(`font-style:${cs.fontStyle}`);
+        if (cs.fontWeight && Number(cs.fontWeight) >= 600) css.push(`font-weight:${cs.fontWeight}`);
+        const escaped = text.replace(/[&<>"]/g, (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+        htmlParts.push(css.length ? `<span style="${css.join(';')}">${escaped}</span>` : escaped);
+        plainParts.push(text);
+      }
+      if (!plainParts.length) return;
+      e.clipboardData.setData('text/plain', plainParts.join(''));
+      e.clipboardData.setData('text/html', htmlParts.join(''));
+      e.preventDefault();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('copy', onCopy);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('copy', onCopy);
+    };
+  }, []);
 
   // reading progress: a chapter left open for a while counts as read
   useEffect(() => {
@@ -550,11 +624,15 @@ export default function ReaderScreen() {
                   ]}>
                   {split ? (
                     <View style={[styles.splitColumns, { gap: gutter }]}>
-                      <View style={{ width: leftWidth }}>
+                      <View
+                        style={{ width: leftWidth }}
+                        {...(Platform.OS === 'web' ? ({ dataSet: { splitCol: 'left' } } as object) : {})}>
                         {mainColumn}
                         <Marks marks={unitMarks} />
                       </View>
-                      <View style={{ width: usable - leftWidth }}>
+                      <View
+                        style={{ width: usable - leftWidth }}
+                        {...(Platform.OS === 'web' ? ({ dataSet: { splitCol: 'right' } } as object) : {})}>
                         <Column
                           verses={u.right}
                           extras={sideExtras}

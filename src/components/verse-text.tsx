@@ -1,6 +1,6 @@
 /** Renders verse markup (see src/bible/markup.ts) as nested <Text>. */
 import { Fragment, type ReactNode } from 'react';
-import { StyleSheet, Text, type AccessibilityRole, type StyleProp, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text, type AccessibilityRole, type StyleProp, type TextStyle } from 'react-native';
 
 import { parseVerse, type AsideKind } from '@/bible/markup';
 import { Fonts } from '@/constants/theme';
@@ -65,7 +65,7 @@ export function VerseText({
     const opacity = isParen ? parenOpacity : asideOpacity;
     const custom = isParen ? parenColor : asideColor;
     const base = custom || (red && redLetters ? theme.redLetter : theme.text);
-    return { fontSize: (fontSize * size) / 100, color: withAlpha(base, opacity) };
+    return { fontSize: (fontSize * size) / 100, color: blendColor(base, theme.background, opacity) };
   };
   const textStyle = (s: { red: boolean; italic: boolean; aside: AsideKind | null }) => [
     s.red && redLetters && { color: theme.redLetter },
@@ -89,7 +89,8 @@ export function VerseText({
     <Text
       style={[{ color: theme.text, fontSize, lineHeight, fontFamily: family }, style]}
       numberOfLines={numberOfLines}
-      accessibilityRole={accessibilityRole}>
+      accessibilityRole={accessibilityRole}
+      {...(Platform.OS === 'web' ? ({ dataSet: { verseText: '1' } } as object) : {})}>
       {label ? (
         <Text style={[styles.label, { color: labelColor ?? theme.textSecondary, fontSize: fontSize * 0.62 }]}>{label} </Text>
       ) : null}
@@ -139,10 +140,17 @@ export function VerseText({
   );
 }
 
-/** "#rrggbb" at `percent` opacity */
-function withAlpha(color: string, percent: number) {
-  if (!/^#[0-9a-f]{6}$/i.test(color) || percent >= 100) return color;
-  return color + Math.round((Math.max(percent, 0) / 100) * 255).toString(16).padStart(2, '0');
+/** Blends two "#rrggbb" colors at `percent` opacity into a solid "#rrggbb" so copy/paste keeps the color. */
+function blendColor(color: string, background: string, percent: number) {
+  const fg = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  const bg = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(background);
+  if (!fg || !bg || percent >= 100) return color;
+  const a = Math.max(0, Math.min(100, percent)) / 100;
+  const mix = (f: string, b: string) =>
+    Math.round(parseInt(f, 16) * a + parseInt(b, 16) * (1 - a))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${mix(fg[1], bg[1])}${mix(fg[2], bg[2])}${mix(fg[3], bg[3])}`;
 }
 
 const styles = StyleSheet.create({

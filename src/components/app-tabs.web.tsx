@@ -4,7 +4,7 @@
  */
 import { usePathname } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -57,6 +57,30 @@ export default function AppTabs() {
         <TabTrigger name="settings" href="/settings" asChild>
           <TabButton icon={Icons.settings} label={t('Settings')} rail={rail} />
         </TabTrigger>
+        {rail && (
+          <Pressable
+            accessibilityLabel="Listen to music"
+            onPress={() => {
+              const url = 'https://mezmur-lyrics-pink.vercel.app';
+              if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                window.open(url, '_blank', 'noopener,noreferrer');
+              } else {
+                void Linking.openURL(url);
+              }
+            }}
+            style={styles.railItem}>
+            {({ hovered }: Interaction) => (
+              <>
+                <View style={[styles.indicator, hovered && { backgroundColor: theme.backgroundElement }]}>
+                  <Icon name={Icons.music} size={22} color={theme.tint} />
+                </View>
+                <Text style={[styles.label, { color: theme.tint, fontWeight: '700', textAlign: 'center' }]}>
+                  Music
+                </Text>
+              </>
+            )}
+          </Pressable>
+        )}
       </TabList>
     </Tabs>
   );

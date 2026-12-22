@@ -7,7 +7,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +32,7 @@ import type { Interaction } from './ui';
 const BOOK_ROW = 52;
 const CHAPTER_ROW = 48;
 
-const SHORTCUTS: { label: string; icon: IconName; href: Href }[] = [
+const SHORTCUTS: { label: string; icon: IconName; href?: Href; url?: string }[] = [
   { label: 'Search', icon: Icons.search, href: '/search' },
   { label: 'Bookmarks', icon: Icons.bookmark, href: { pathname: '/library', params: { section: 'bookmarks' } } },
   { label: 'Notes', icon: Icons.note, href: { pathname: '/library', params: { section: 'notes' } } },
@@ -43,6 +43,7 @@ const SHORTCUTS: { label: string; icon: IconName; href: Href }[] = [
   { label: 'Memory', icon: Icons.memory, href: '/memory' as Href },
   { label: 'Prayers', icon: Icons.prayer, href: '/prayers' as Href },
   { label: 'Audio', icon: Icons.headphones, href: '/audio' as Href },
+  { label: 'Music', icon: Icons.music, url: 'https://mezmur-lyrics-pink.vercel.app' },
 ];
 
 export function BookDrawer({
@@ -176,7 +177,18 @@ function DrawerContent({
         {SHORTCUTS.map((s) => (
           <Pressable
             key={s.label}
-            onPress={() => navigate(s.href)}
+            onPress={() => {
+              if (s.url) {
+                onClose();
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.open(s.url, '_blank', 'noopener,noreferrer');
+                } else {
+                  void Linking.openURL(s.url);
+                }
+              } else if (s.href) {
+                navigate(s.href);
+              }
+            }}
             style={({ pressed, hovered }: Interaction) => [
               styles.shortcut,
               hovered && { backgroundColor: theme.backgroundElement },

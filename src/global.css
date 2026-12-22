@@ -7,3 +7,13 @@
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
 }
+
+/* Split view (web): keep mouse drag-selection inside whichever column the drag started in. */
+[data-split-lock='left'] [data-split-col='right'],
+[data-split-lock='left'] [data-split-col='right'] *,
+[data-split-lock='right'] [data-split-col='left'],
+[data-split-lock='right'] [data-split-col='left'] * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+}
